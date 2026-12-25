@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Năm căn phòng bí ẩn</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% 0,#4a3550,#17111f 70%);color:#f7ead0;font-family:Arial,Helvetica,sans-serif;line-height:1.55}
+main{max-width:540px;margin:auto;padding:12px}
+header,#inv,.row{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.row{justify-content:center;margin-top:14px}
+#time{font-size:1.5rem;color:#ffd27a;font-variant-numeric:tabular-nums}
+input,button{font-family:inherit}button{font:inherit;border:0;border-radius:99px;padding:8px 18px;cursor:pointer;color:#35200f;background:linear-gradient(#ffe3a3,#e5a94a);box-shadow:0 3px 10px #0006;transition:transform .2s}
+button:hover{transform:translateY(-2px)}button:disabled{opacity:.4;cursor:default}button.on{outline:3px solid #fff}
+svg{width:100%;display:block;margin:10px 0;border-radius:22px;box-shadow:0 12px 40px #000a}
+.o{cursor:pointer;transition:filter .3s}.o:hover,.o:focus{filter:brightness(1.2) drop-shadow(0 0 8px #ffe3a3);outline:none}
+.flame{animation:f 1.4s ease-in-out infinite alternate}@keyframes f{to{opacity:.6}}
+#inv{justify-content:flex-start;min-height:42px}#msg{color:#ffd27a;min-height:3em}
+#veil{position:fixed;inset:0;background:#0b0712cc;display:none;overflow:auto;padding:16px}
+#box{margin:auto;width:100%;max-width:400px;background:linear-gradient(#fff7e6,#ecd9b0);color:#35200f;padding:22px;border-radius:20px;text-align:center;box-shadow:0 20px 60px #000a;animation:in .35s ease}
+@keyframes in{from{opacity:0;transform:scale(.92)}}
+#box input{font:1.8rem Arial,Helvetica,sans-serif;width:7em;max-width:100%;text-align:center;border:2px solid #b98a45;border-radius:12px;margin-bottom:8px;text-transform:uppercase}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header><b id="title"></b><span id="time"></span><button id="hint">Gợi ý (−1 phút)</button></header>
+<svg id="scene" viewBox="0 0 400 440"></svg>
+<div id="inv"></div>
+<p id="msg" role="status"></p>
+<button id="menu">Chọn màn</button>
+</main>
+<div id="veil"><div id="box" role="dialog" aria-modal="true"></div></div>
+
+<script>
+// Vật: [kiểu, ô (0-4 trên tường, 5-7 trên bàn), tên, nội dung]
+// Khóa: [nơi đặt, đáp án, gợi ý 1, gợi ý 2, phần thưởng, cần đèn UV]
+const L = [
+{n:"Phòng giáo sư", m:10, c:["#8a5f45","#5c3b2c"],
+ o:[["paint",0,"Bức tranh","Ba vệt màu từ trên xuống: <b>xanh lá, đỏ, xanh dương</b>."],["shelf",1,"Kệ sách","Sách xanh dương số 1<br>Sách xanh lá số 7<br>Sách đỏ số 4"],["clock",2,"Đồng hồ","Kim chỉ đúng 8 giờ."],["window",3,"Cửa sổ","Phòng có 2 cửa sổ."],["wall",4,"Mảng tường","Tường sạch một cách kỳ lạ."],["candle",5,"Nến","Ba cây nến đang cháy."],["cat",6,"Tượng mèo","Bệ tượng có ổ khóa chữ."],["paper",7,"Mẩu giấy","Lùi 3 chữ cái trong bảng chữ cái."],["chest",8,"Ngăn hộp","Hộp khóa 3 số."]],
+ k:[[8,"741","Màu tranh khớp với màu sách.","Đọc số sách theo thứ tự: xanh lá, đỏ, xanh dương.","Bạn lấy được đèn UV."],[4,"MEO","Soi đèn UV lên tường và đọc mẩu giấy.","PHR lùi 3 chữ.","Tượng mèo khẽ xoay, lộ tờ giấy: <b>nến, cửa sổ, giờ</b>.","PHR"],["door","328","Đếm những thứ trên tờ giấy.","Số nến, số cửa sổ, giờ."]]},
+{n:"Thư viện đêm", m:10, c:["#3f6b62","#27463f"],
+ o:[["paint",0,"Chân dung","Khắc dưới khung: <b>Sinh năm MCMXII</b>."],["shelf",1,"Trang thơ","Sao đêm lặng lẽ<br>Ánh trăng nghiêng<br>Cửa khép hờ<br>Hương trà còn ấm"],["window",3,"Cửa sổ","Trăng tròn soi vào trang sách."],["paper",5,"Ghi chú","M = 1000, C = 100, X = 10, I = 1.<br>CM = 900."],["chest",7,"Rương gỗ","Rương khóa 4 số."]],
+ k:[[7,"1912","Năm sinh viết bằng số La Mã.","MCMXII = 1000 + 900 + 10 + 2.","Trong rương có giấy: <b>Lời mở cửa nằm ở đầu mỗi dòng thơ.</b>"],["door","SACH","Xem lại trang thơ trên kệ.","Ghép chữ cái đầu của 4 dòng, không dấu."]]},
+{n:"Phòng thí nghiệm", m:12, c:["#4d6280","#2f3d55"],
+ o:[["board",0,"Bảng phấn","● + ● = 10<br>● + ■ = 12<br>■ × ▲ = 21<br>Mã: ▲ ● ■"],["board",1,"Bảng nguyên tố","C là số 6, O là số 8, Fe là số 26."],["wall",4,"Mảng tường","Có vết sơn lạ."],["flask",5,"Ống nghiệm","Nhãn dán: <b>Fe – O – C</b>"],["paper",6,"Sổ tay","Cột nhị phân: 8 4 2 1.<br>Đổi từng nhóm sang thập phân rồi viết liền."],["chest",7,"Tủ mẫu","Tủ khóa 3 số."]],
+ k:[[7,"357","Tìm giá trị từng hình.","● = 5, rồi tính ■ và ▲.","Bạn lấy được đèn UV."],[4,"116","Soi đèn UV, rồi xem sổ tay.","1011 = 8+2+1. Làm tương tự với 0110.","Máy báo: <b>đọc nhãn ống nghiệm</b>.","1011 0110"],["door","2686","Đổi ký hiệu thành số nguyên tử.","Viết liền số của Fe, O, C."]]},
+{n:"Tàu vũ trụ", m:15, c:["#353066","#1c1a3d"],
+ o:[["board",0,"Màn hình mã","682: một số đúng, đúng chỗ<br>614: một số đúng, sai chỗ<br>206: hai số đúng, sai chỗ<br>738: không số nào đúng<br>780: một số đúng, sai chỗ"],["window",1,"Đèn tín hiệu","Nhấp nháy: <b>... / .- / ---</b>"],["board",3,"Bảng Morse","E .　T -　A .-<br>N -.　S ...　O ---"],["paper",5,"Nhật ký","2, 3, 5, 9, 17, ?, ?<br>Cửa cần hai số tiếp theo, viết liền."],["chest",6,"Hộp đen","Khóa 3 số."],["flask",7,"Bộ đàm","Chờ nhập tên tín hiệu."]],
+ k:[[6,"052","Bắt đầu loại các số 7, 3, 8.","Từ 780 suy ra có số 0; 206 cho biết vị trí của nó.","Hộp mở: <b>Bộ đàm đang chờ tín hiệu đèn.</b>"],[7,"SAO","Dùng bảng Morse.","Mỗi dấu / ngăn một chữ.","Bộ đàm: <b>Xem nhật ký để thoát.</b>"],["door","3365","Xem khoảng cách giữa các số.","Khoảng cách gấp đôi: 1, 2, 4, 8, 16, 32."]]},
+{n:"Tháp đồng hồ", m:15, c:["#7a3f50","#4a2432"],
+ o:[["board",0,"Bia đá","Bốn tượng xếp hàng. Rùa ngoài cùng bên phải. Hạc ngay bên trái Rùa. Hổ không ở ngoài cùng bên trái. Đọc số từ trái sang."],["shelf",1,"Bốn tượng","Hổ: 4　Rồng: 9<br>Hạc: 1　Rùa: 6"],["clock",2,"Mặt đồng hồ","Ghép góc nhỏ giữa hai kim (độ) lúc <b>3:30</b> rồi lúc <b>9:00</b>."],["paper",5,"Thư cuối","Chữ thứ 1 tiến 1 bậc, chữ thứ 2 tiến 2 bậc, cứ thế. Hãy đảo ngược để đọc.<br>ABCDEFGHIJKLMNOPQRSTUVWXYZ"],["chest",6,"Két đá","Khóa 4 số."],["cat",7,"Linh vật","Khóa 4 số."]],
+ k:[[6,"9416","Xác định vị trí Rùa và Hạc trước.","Thứ tự: Rồng, Hổ, Hạc, Rùa.","Két mở: <b>Linh vật hỏi về thời gian.</b>"],[7,"7590","Lúc 3:30 kim giờ không nằm đúng số 3.","Kim giờ ở 105°, kim phút ở 180°.","Linh vật nhả mảnh giấy: <b>UWGS</b>"],["door","TUDO","Đọc thư cuối.","Lùi U 1 bậc, W 2, G 3, S 4."]]}
+];
+
+const POS=[[20,25],[150,25],[280,25],[20,135],[150,135],[25,238],[108,238],[191,238],[105,330]];
+const R=(x,y,w,h,f,r=8)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}"/>`;
+const C=(x,y,r,f)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`;
+const P=(d,f,s="none",w=0)=>`<path d="${d}" fill="${f}" stroke="${s}" stroke-width="${w}" stroke-linecap="round"/>`;
+const wood="url(#wood)", gold="url(#gold)";
+const ART={
+ paint:R(0,0,100,85,gold)+R(8,8,84,69,"#f6e8c6",4)+P("M22 26q28-10 56 0","none","#2f8a50",9)+P("M22 45q28-10 56 0","none","#c2453a",9)+P("M22 64q28-10 56 0","none","#346fb5",9),
+ shelf:R(0,0,100,88,wood)+R(8,8,84,72,"#2b1a12")+R(16,24,16,56,"#346fb5",3)+R(36,16,18,64,"#2f8a50",3)+R(58,30,15,50,"#c2453a",3)+P("M78 80l8-52","none","#d7b46a",9),
+ clock:C(50,44,43,gold)+C(50,44,35,"#fff6df")+P("M50 44V16M50 44L28 57","none","#35200f",4)+C(50,44,4,"#c2453a"),
+ window:R(6,0,88,90,gold,40)+R(13,7,74,76,"url(#sky)",34)+C(66,30,11,"#fff3c4")+C(32,28,2,"#fff")+C(42,58,1.5,"#fff")+P("M50 7v76M13 48h74","none","#e5b96a",4),
+ wall:R(0,0,100,80,"#ffffff14",18),
+ board:R(0,0,100,85,wood)+R(7,7,86,71,"#24493f",4)+P("M18 26h55M18 43h64M18 60h40","none","#e8f3e8",3),
+ candle:[8,27,46].map((x,i)=>R(x,22+i%2*10,13,34-i%2*10,"#fff1cf",4)+`<ellipse class="flame" cx="${x+6}" cy="${13+i%2*10}" rx="5" ry="10" fill="#ffb640"/>`).join(""),
+ cat:P("M14 54Q8 26 22 20L20 3l12 11h8L52 3l-2 17q14 6 8 34z","#201b2a")+C(29,28,3.5,"#ffd24a")+C(43,28,3.5,"#ffd24a")+R(10,49,52,8,gold,4),
+ paper:P("M12 12q22-8 48 0l-4 42q-22-7-48 0z","#fff5da","#c9a66b",2)+P("M22 24h28M20 34h28M19 43h18","none","#a5825a",2),
+ chest:R(4,20,62,36,wood)+P("M4 32q0-26 31-26t31 26z",wood,"#e5a94a",3)+R(29,27,13,16,gold,3),
+ flask:P("M28 6h16v17l18 27q3 7-6 7H16q-9 0-6-7l18-27z","#d8f4ff66","#e8fbff",2)+P("M19 39h34l8 13q1 3-4 3H15q-5 0-3-4z","#56d6a4")+C(33,32,3,"#aaf0d4")
+};
+const DEFS=`<defs><linearGradient id="wood" x2="0" y2="1"><stop stop-color="#b9804c"/><stop offset="1" stop-color="#6b4226"/></linearGradient><linearGradient id="gold" x2="1" y2="1"><stop stop-color="#ffe7a8"/><stop offset="1" stop-color="#b57b2e"/></linearGradient><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#18234d"/><stop offset="1" stop-color="#5a6fae"/></linearGradient><radialGradient id="glow"><stop stop-color="#ffd27a" stop-opacity=".45"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient></defs>`;
+
+const $=id=>document.getElementById(id);
+let lv=0,S,tick,open=0;
+try{open=Math.min(4,+localStorage.getItem("esc5")||0)}catch(e){}
+const say=t=>$("msg").innerHTML=t;
+const close=()=>$("veil").style.display="none";
+function modal(html,x=true){
+  $("box").innerHTML=html+(x?'<div class="row"><button id="x">Đóng</button></div>':"");
+  $("veil").style.display="flex";
+  if(x)$("x").onclick=close;
+}
+
+function scene(){
+  const l=L[lv];
+  let s=DEFS+R(0,0,400,440,l.c[0],0);
+  for(let x=20;x<400;x+=40)s+=R(x,0,14,340,"#ffffff0a",0);
+  s+=R(0,340,400,100,l.c[1],0)+P("M0 340h400M0 385h400","none","#0004",4)+`<ellipse cx="180" cy="190" rx="240" ry="200" fill="url(#glow)" pointer-events="none"/>`;
+  s+=`<g class="o" data-i="door" tabindex="0" aria-label="Cửa ra">${R(283,135,101,208,gold,50)}${R(290,142,87,201,wood,44)}${R(304,170,58,62,"#0002",28)}${R(304,250,58,75,"#0002")}${C(304,247,7,gold)}</g>`;
+  s+=`<ellipse cx="145" cy="420" rx="140" ry="14" fill="#0004"/>`+R(25,305,14,115,wood)+R(251,305,14,115,wood)+R(12,292,266,20,wood);
+  l.o.forEach(([t,p,name],i)=>{
+    const uv=S.uv&&l.k.find(k=>k[0]===p&&k[5]);
+    s+=`<g class="o" data-i="${i}" tabindex="0" aria-label="${name}" transform="translate(${POS[p]})">${ART[t]}${uv?`<text x="50" y="48" font-size="${uv[5].length>4?15:28}" text-anchor="middle" fill="#d9c2ff">${uv[5]}</text>`:""}</g>`;
+  });
+  $("scene").innerHTML=s;
+  document.querySelectorAll(".o").forEach(el=>{
+    el.onclick=()=>use(el.dataset.i);
+    el.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();el.onclick()}};
+  });
+}
+
+function inventory(){
+  $("inv").innerHTML=S.has?`Túi đồ: <button id="uv" class="${S.hold?"on":""}">Đèn UV</button>`:"Túi đồ: trống";
+  if(S.has)$("uv").onclick=()=>{S.hold=!S.hold;inventory();say(S.hold?"Bấm vào mảng tường để soi.":"")};
+}
+
+function use(i){
+  const l=L[lv],o=l.o[i],k=l.k[S.step];
+  const place=o?o[1]:"door", here=k&&k[0]===place;
+  if(here&&k[5]&&!S.uv){
+    if(!S.hold)return say(o[3]);
+    S.uv=true;scene();return say("Ánh tím làm hiện ra chữ trên tường!");
+  }
+  if(!here){
+    const done=l.k.slice(0,S.step).find(q=>q[0]===place);
+    if(done)return modal(`<h2>${o[2]}</h2><p>${done[4]}</p>`);
+    return o?modal(`<h2>${o[2]}</h2><p>${o[3]}</p>`):say("Cửa chưa mở được. Còn câu đố chưa giải.");
+  }
+  modal(`<h2>${o?o[2]:"Cửa ra"}</h2><p>${o?o[3]:"Nhập đáp án để thoát."}</p>${k[5]?`<p><b>${k[5]}</b></p>`:""}<input id="code" maxlength="${k[1].length}" aria-label="Đáp án" autocomplete="off"><br><button id="ok">Mở khóa</button><p id="err" role="alert"></p>`);
+  const check=()=>{
+    if($("code").value.trim().toUpperCase()!==k[1])return $("err").textContent="Chưa đúng, thử lại nhé.";
+    S.step++;S.hint=0;
+    if(S.step===l.k.length)return end(true);
+    if(k[4].includes("đèn UV")){S.has=true;inventory()}
+    modal(`<h2>Đã mở</h2><p>${k[4]}</p>`);
+  };
+  $("ok").onclick=check;
+  $("code").onkeydown=e=>{if(e.key==="Enter")check()};
+  $("code").focus();
+}
+
+function draw(){
+  const s=Math.max(0,Math.ceil((S.end-Date.now())/1000));
+  $("time").textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+  if(!s)end(false);
+}
+function end(win){
+  clearInterval(tick);
+  if(win&&lv<4){open=Math.max(open,lv+1);try{localStorage.setItem("esc5",open)}catch(e){}}
+  modal(`<h2>${win?(lv<4?"Qua màn!":"Bạn đã thoát cả 5 căn phòng!"):"Hết giờ"}</h2><div class="row">${win&&lv<4?'<button id="next">Màn tiếp</button>':'<button id="next">Chơi lại màn này</button>'}<button id="m">Chọn màn</button></div>`,false);
+  $("next").onclick=()=>start(win&&lv<4?lv+1:lv);
+  $("m").onclick=menu;
+}
+function start(n){
+  lv=n;clearInterval(tick);
+  S={step:0,hint:0,has:false,hold:false,uv:false,end:Date.now()+L[n].m*60000};
+  $("title").textContent=`Màn ${n+1}: ${L[n].n}`;
+  close();scene();inventory();draw();say("Bấm vào đồ vật để quan sát.");
+  tick=setInterval(draw,250);
+}
+function menu(){
+  clearInterval(tick);
+  modal('<h1>Năm căn phòng bí ẩn</h1><p>Thắng một màn để mở màn kế tiếp.</p>'+L.map((l,i)=>`<p><button data-l="${i}" ${i>open?"disabled":""}>Màn ${i+1}: ${l.n}</button></p>`).join(""),false);
+  document.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>start(+b.dataset.l));
+}
+$("hint").onclick=()=>{
+  const k=L[lv].k[S.step];
+  if(!k)return;
+  if(S.hint<2){S.hint++;S.end-=60000}
+  modal("<h2>Gợi ý</h2>"+k.slice(2,2+S.hint).map(h=>`<p>${h}</p>`).join(""));
+  draw();
+};
+$("menu").onclick=menu;
+start(0);menu();
+</script>
+</body>
+</html>
